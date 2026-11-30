@@ -128,6 +128,19 @@ module AvaTax
         headers["x-Avalara-Tax-Mode"]=x_Avalara_Tax_Mode;
         post(path, model, {}, AvaTax::VERSION, headers)      end
 
+      # Save the HS Duty Detail for an item into the database.
+      #
+      # ### Security Policies
+      #
+      # * This API requires one of the following user roles: AccountAdmin, AccountOperator, AvaTaxOnlyAccountAdmin, AvaTaxOnlyCompanyAdmin, BatchServiceAdmin, CompanyAdmin, CSPTester, SSTAdmin, TechnicalSupportAdmin.
+      # Swagger Name: AvaTaxClient	  
+      # @param companyId [Integer] The ID of the company for which you want to create these duty quotes.
+      # @param itemId [Integer] The ID of the item for which you want to create duty quotes.
+      # @param model [ItemHSDutyDetailModel[]] Item HS Duty Quote pass-through envelope input Model
+      # @return [ItemHSDutyDetailModel[]]
+      def create_h_s_duty_detail(companyId, itemId, model)        path = "/api/v2/companies/#{companyId}/items/#{itemId}/hscode/dutydetails"
+        post(path, model, {}, AvaTax::VERSION)      end
+
       # Add classifications to an item.
       #
       # Add classifications to an item.
@@ -250,9 +263,15 @@ module AvaTax
       # Creates a batch to generate tax code recommendations asynchronously.
       #
       # Creates a new batch for asynchronous tax code recommendations processing.
-      # The batch is processed asynchronously, and you can check the status using the GetBatchTaxCodeRecommendations endpoint.
+      # The batch is processed asynchronously; check its status with the GetBatchTaxCodeRecommendations endpoint.
+      # Recommendations (and data quality) are returned from that endpoint, not from this response.
       #
-      # Maximum items created per request: 2,000 (subject to change).
+      # The `thinkingMode` query parameter applies to the whole batch and is fixed at batch-creation time.
+      # A batch created with `thinkingMode=high` can contain only one item.
+      #
+      # The `X-Avalara-Client` header is required for this API; a missing header returns 400 Bad Request.
+      #
+      # The maximum number of items that can be created in a single call is 2,000 (This limit is subject to change).
       #
       # Batches are automatically deleted after 1 day.
       #
@@ -260,11 +279,12 @@ module AvaTax
       #
       # * This API requires one of the following user roles: AccountAdmin, AccountOperator, AccountUser, AvaTaxOnlyAccountAdmin, AvaTaxOnlyAccountUser, AvaTaxOnlyCompanyAdmin, AvaTaxOnlyCompanyUser, BatchServiceAdmin, CompanyAdmin, CompanyUser, CSPAdmin, CSPTester, ReturnsOnlyAccountAdmin, ReturnsOnlyAccountUser, ReturnsOnlyCompanyAdmin, ReturnsOnlyCompanyUser, SiteAdmin, SSTAdmin, SystemAdmin, TechnicalSupportAdmin, TechnicalSupportUser.
       # Swagger Name: AvaTaxClient	  
-      # @param companyId [Integer] The unique ID of the company.
-      # @param model [ItemTaxcodeRecommendationBatchesInputModel[]] The list of items to include in the batch (maximum 2,000).
+      # @param companyId [Integer] The ID of the company to get tax code recommendations for.
+      # @param thinkingMode [String] Controls how thorough the tax code recommendation is. `low` is the fastest. `medium` is slower and more thorough. `high` is the slowest and most thorough, can take up to 36 seconds, and accepts only one item per request (more than one returns 400 Bad Request). An unrecognized value returns 400 Bad Request.
+      # @param model [ItemTaxcodeRecommendationBatchesInputModel[]] Array of items to process (maximum 2,000).
       # @return [TaxcodeBatchOutputModel[]]
-      def create_taxcode_batch(companyId, model)        path = "/api/v2/companies/#{companyId}/taxcode-recommendations/batches"
-        post(path, model, {}, AvaTax::VERSION)      end
+      def create_taxcode_batch(companyId, model, options={})        path = "/api/v2/companies/#{companyId}/taxcode-recommendations/batches"
+        post(path, model, options, AvaTax::VERSION)      end
 
       # Create a new tax code classification request
       #
@@ -340,6 +360,19 @@ module AvaTax
       # @return []
       def delete_h_s_code_classification_status(companyId, itemId, id)        path = "/api/v2/companies/#{companyId}/items/#{itemId}/hscode-classifications-status/#{id}"
         delete(path, {}, AvaTax::VERSION)      end
+
+      # Delete HS Duty Detail for the CompanyId, ItemId and CountryOfImport
+      #
+      # ### Security Policies
+      #
+      # * This API requires one of the following user roles: AccountAdmin, AccountOperator, AvaTaxOnlyAccountAdmin, AvaTaxOnlyCompanyAdmin, BatchServiceAdmin, CompanyAdmin, CSPTester, SSTAdmin, TechnicalSupportAdmin.
+      # Swagger Name: AvaTaxClient	  
+      # @param companyId [Integer] The ID of the company.
+      # @param itemId [Integer] The ID of the item.
+      # @param countryOfImport [String] The country of import (required).
+      # @return [ObjectDeletedErrorModel[]]
+      def delete_h_s_duty_detail(companyId, itemId, options={})        path = "/api/v2/companies/#{companyId}/items/#{itemId}/hscode/dutydetails"
+        delete(path, options, AvaTax::VERSION)      end
 
       # Delete a single item
       #
@@ -489,6 +522,7 @@ module AvaTax
       # @param companyId [Integer] The ID of the company to which this item belongs.
       # @param itemId [Integer] The ID of the item whose classification status you want to update.
       # @param country [String] The country of the HS code classification request status record that is to be updated.
+      # @param isExport [Boolean] If true, operate against the Schedule B / HTSB (export) code set instead of the default HTS (import) code set.
       # @return [Object]
       def dismiss_h_s_code_classification_status(companyId, itemId, options={})        path = "/api/v2/companies/#{companyId}/items/#{itemId}/hscode-classifications-status/$dismiss"
         put(path, options, AvaTax::VERSION)      end
@@ -506,12 +540,28 @@ module AvaTax
       def fetch_additional_h_s_code_duty_details(companyId, itemId, model)        path = "/api/v2/companies/#{companyId}/items/#{itemId}/hsdutydetails/$fetch-additional-hsdutydetails"
         post(path, model, {}, AvaTax::VERSION)      end
 
+      # Fetch the HS Duty Detail from quoting/MTCC, no database persistence.
+      #
+      # This endpoint does not save data. Use the CreateHSDutyDetail endpoint to save it.
+      #
+      # ### Security Policies
+      #
+      # * This API requires one of the following user roles: AccountAdmin, AccountOperator, AccountUser, AvaTaxOnlyAccountAdmin, AvaTaxOnlyAccountUser, AvaTaxOnlyCompanyAdmin, AvaTaxOnlyCompanyUser, BatchServiceAdmin, CompanyAdmin, CompanyUser, CSPAdmin, CSPTester, ReturnsOnlyAccountAdmin, ReturnsOnlyAccountUser, ReturnsOnlyCompanyAdmin, ReturnsOnlyCompanyUser, SiteAdmin, SSTAdmin, SystemAdmin, TechnicalSupportAdmin, TechnicalSupportUser.
+      # Swagger Name: AvaTaxClient	  
+      # @param companyId [Integer] The ID of the company for which you want to get additional HS Duty Details.
+      # @param itemId [Integer] The unique ID of the item for which you want to get additional HS Duty Details.
+      # @param model [ItemHSDutyDetailFetchInputModel[]] Item HS Duty Detail fetch input Model
+      # @return [ItemHSDutyDetailModel[]]
+      def fetch_h_s_duty_detail(companyId, itemId, model)        path = "/api/v2/companies/#{companyId}/items/#{itemId}/hscode/dutydetails/$fetch"
+        post(path, model, {}, AvaTax::VERSION)      end
+
       # Retrieves the status and results of a tax code recommendation batch.
       #
-      # Retrieves the status and results of a tax code recommendation batch for the specified company.
-      # If the batch status is "Completed", the response includes the tax code recommendations for all items in the batch.
-      # If the batch status is "Waiting", "Processing", or any other non-complete status, only the status information is returned.
-      # Returns '404 Not Found' if the batch has been deleted or does not exist.
+      # Retrieves the status of a tax code recommendation batch created with CreateTaxcodeBatch.
+      # When the batch status is `Completed`, the response also includes the tax code recommendations, and the data quality (`dqLabel` / `dqIssues`) of each item, for all items in the batch.
+      # For any other status only the status information is returned.
+      #
+      # Returns '404 Not Found' if the company or the batch does not exist, or the batch has been deleted.
       #
       # Batches are automatically deleted after 1 day.
       #
@@ -519,8 +569,8 @@ module AvaTax
       #
       # * This API requires one of the following user roles: AccountAdmin, AccountOperator, AccountUser, AvaTaxOnlyAccountAdmin, AvaTaxOnlyAccountUser, AvaTaxOnlyCompanyAdmin, AvaTaxOnlyCompanyUser, BatchServiceAdmin, CompanyAdmin, CompanyUser, CSPAdmin, CSPTester, ReturnsOnlyAccountAdmin, ReturnsOnlyAccountUser, ReturnsOnlyCompanyAdmin, ReturnsOnlyCompanyUser, SiteAdmin, SSTAdmin, SystemAdmin, TechnicalSupportAdmin, TechnicalSupportUser.
       # Swagger Name: AvaTaxClient	  
-      # @param companyId [Integer] The unique ID of the company.
-      # @param batchId [Integer] The unique ID of the recommendation batch.
+      # @param companyId [Integer] The ID of the company that owns the batch.
+      # @param batchId [Integer] The ID of the batch, as returned by CreateTaxcodeBatch.
       # @return [Object]
       def get_batch_tax_code_recommendations(companyId, batchId)        path = "/api/v2/companies/#{companyId}/taxcode-recommendations/batches/#{batchId}"
         get(path, {}, AvaTax::VERSION)      end
@@ -539,6 +589,19 @@ module AvaTax
       # @return [Object]
       def get_h_s_code_classification_s_l_a(companyId)        path = "/api/v2/companies/#{companyId}/items/hscode-classification/$get-sla"
         get(path, {}, AvaTax::VERSION)      end
+
+      # Fetches the HS Duty Detail for the given CompanyId, ItemId and CountryOfImport
+      #
+      # ### Security Policies
+      #
+      # * This API requires one of the following user roles: AccountAdmin, AccountOperator, AccountUser, AvaTaxOnlyAccountAdmin, AvaTaxOnlyAccountUser, AvaTaxOnlyCompanyAdmin, AvaTaxOnlyCompanyUser, BatchServiceAdmin, CompanyAdmin, CompanyUser, CSPAdmin, CSPTester, ReturnsOnlyAccountAdmin, ReturnsOnlyAccountUser, ReturnsOnlyCompanyAdmin, ReturnsOnlyCompanyUser, SiteAdmin, SSTAdmin, SystemAdmin, TechnicalSupportAdmin, TechnicalSupportUser.
+      # Swagger Name: AvaTaxClient	  
+      # @param companyId [Integer] The ID of the company.
+      # @param itemId [Integer] The ID of the item.
+      # @param countryOfImport [String] The country of import (required).
+      # @return [Object]
+      def get_h_s_duty_detail(companyId, itemId, options={})        path = "/api/v2/companies/#{companyId}/items/#{itemId}/hscode/dutydetails"
+        get(path, options, AvaTax::VERSION)      end
 
       # Retrieve a single item
       #
@@ -700,22 +763,24 @@ module AvaTax
 
       # Get the real-time tax code recommendations for the specified items without saving item data.
       #
-      # Provides immediate tax code recommendations for item details submitted in the request. Item data is processed only for recommendation purposes and is not persisted.
+      # Generates real-time tax code recommendations for provided item details.
       #
-      # Maximum items per request: 50 (subject to change).
+      # For callers that identify themselves via X-Avalara-Client: AVATAXUI, each item in the request must include itemId (the primary key of an existing item within this company); the recommendation is persisted against that item. For every other caller, itemId is optional and ignored — no data is stored and behavior is unchanged from before.
+      #
+      # The maximum number of items that can be processed in a single call is 50 (This limit is subject to change).
+      #
+      # The recommendation depth is controlled by the `thinkingMode` query parameter. Response time grows with the mode and the number of items; a request that does not complete in time returns 504 Gateway Timeout. The timeout is 20 seconds, or 36 seconds for callers that identify themselves as AVATAXUI. If a request with several items times out, retry with fewer items. If a request with `thinkingMode=high` times out, it is already limited to one item, so use CreateTaxcodeBatch instead. Data quality (`dqLabel` / `dqIssues`) is returned for any mode whenever downstream services report it for the item.
       #
       # ### Security Policies
       #
       # * This API requires one of the following user roles: AccountAdmin, AccountOperator, AccountUser, AvaTaxOnlyAccountAdmin, AvaTaxOnlyAccountUser, AvaTaxOnlyCompanyAdmin, AvaTaxOnlyCompanyUser, BatchServiceAdmin, CompanyAdmin, CompanyUser, CSPAdmin, CSPTester, ReturnsOnlyAccountAdmin, ReturnsOnlyAccountUser, ReturnsOnlyCompanyAdmin, ReturnsOnlyCompanyUser, SiteAdmin, SSTAdmin, SystemAdmin, TechnicalSupportAdmin, TechnicalSupportUser.
       # Swagger Name: AvaTaxClient	  
-      # @param companyId [Integer] The unique ID of the company.
-      # @param x-Avalara-Tax-Mode [String] Optional. The `X-Avalara-Tax-Mode` header (Accepted values:'HIGH', 'MEDIUM', 'LOW'). Governs downstream ICP tax code classification.
-      # @param model [ItemTaxcodeRecommendationBatchesInputModel[]] The list of items to analyze for tax code recommendations (maximum 50).
+      # @param companyId [Integer] The ID of the company to get tax code recommendations for.
+      # @param thinkingMode [String] Controls how thorough the tax code recommendation is. `low` is the fastest. `medium` is slower and more thorough. `high` is the slowest and most thorough, can take up to 36 seconds, and accepts only one item per request (more than one returns 400 Bad Request). An unrecognized value returns 400 Bad Request.
+      # @param model [ItemTaxcodeRecommendationBatchesInputModel[]] Array of items for which to get tax code recommendations (maximum 50).
       # @return [ItemTaxcodeRecommendationBatchesOutputModel[]]
-      def get_sync_tax_code_recommendations(companyId, model, x_Avalara_Tax_Mode="")        path = "/api/v2/companies/#{companyId}/$taxcode-recommendations"
-        headers= Hash.new
-        headers["x-Avalara-Tax-Mode"]=x_Avalara_Tax_Mode;
-        post(path, model, {}, AvaTax::VERSION, headers)      end
+      def get_sync_tax_code_recommendations(companyId, model, options={})        path = "/api/v2/companies/#{companyId}/$taxcode-recommendations"
+        post(path, model, options, AvaTax::VERSION)      end
 
       # Create an HS code classification request.
       #
@@ -1117,6 +1182,19 @@ module AvaTax
       def update_h_s_code_duty_details(companyId, itemId, model)        path = "/api/v2/companies/#{companyId}/items/#{itemId}/hsdutydetails"
         put(path, model, {}, AvaTax::VERSION)      end
 
+      # Update the HS Duty detail already saved in the database.
+      #
+      # ### Security Policies
+      #
+      # * This API requires one of the following user roles: AccountAdmin, AccountOperator, AvaTaxOnlyAccountAdmin, AvaTaxOnlyCompanyAdmin, BatchServiceAdmin, CompanyAdmin, CSPTester, SSTAdmin, TechnicalSupportAdmin.
+      # Swagger Name: AvaTaxClient	  
+      # @param companyId [Integer] The ID of the company for which you want to update these duty quotes.
+      # @param itemId [Integer] The ID of the item for which you want to update duty quotes.
+      # @param model [ItemHSDutyDetailModel[]] Item HS Duty Quote pass-through envelope input Model
+      # @return [ItemHSDutyDetailModel[]]
+      def update_h_s_duty_detail(companyId, itemId, model)        path = "/api/v2/companies/#{companyId}/items/#{itemId}/hscode/dutydetails"
+        put(path, model, {}, AvaTax::VERSION)      end
+
       # Update an existing image for an item.
       #
       # This endpoint allows users to update the existing image associated with a specific item by uploading a new image file.
@@ -1267,10 +1345,11 @@ module AvaTax
       # Swagger Name: AvaTaxClient	  
       # @param companyId [Integer] The company ID.
       # @param itemId [Integer] The item ID.
+      # @param isExport [Boolean] If true, classify against the Schedule B / HTSB (export) code set instead of the default HTS (import) code set.
       # @param model [ItemClassificationInputModel[]] The item classifications you want to create.
       # @return [ItemClassificationOutputModel[]]
-      def upsert_item_classifications(companyId, itemId, model)        path = "/api/v2/companies/#{companyId}/items/#{itemId}/classifications"
-        put(path, model, {}, AvaTax::VERSION)      end
+      def upsert_item_classifications(companyId, itemId, model, options={})        path = "/api/v2/companies/#{companyId}/items/#{itemId}/classifications"
+        put(path, model, options, AvaTax::VERSION)      end
 
       # Add/update an item custom parameter
       #
