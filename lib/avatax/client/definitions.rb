@@ -122,6 +122,30 @@ module AvaTax
       def list_certificate_exposure_zones(options={})        path = "/api/v2/definitions/certificateexposurezones"
         get(path, options, AvaTax::VERSION)      end
 
+      # List product exemption categories defined by a company
+      #
+      # List the product exemption categories defined by a company either specified by the user or the user's default company.
+      #
+      # A product exemption category groups the tax codes an exemption certificate can be limited to. A certificate
+      # limited to one or more categories is only exempt for transaction lines whose tax code belongs to one of
+      # those categories. Categories are configured in the exemption certificate management portal and are
+      # identified by name.
+      #
+      # To see the categories a certificate is limited to, specify `$include=product_exemptions` when calling
+      # `GetCertificate` or `QueryCertificates`.
+      #
+      # If you see the 'CertCaptureNotConfiguredError', please use CheckProvision and RequestProvision endpoints to
+      # check and provision account.
+      # Swagger Name: AvaTaxClient	  
+      # @param companyid [Integer] Id of the company the user wish to fetch the product exemption categories from. If not specified the API will use user's default company.
+      # @param filter [String] A filter statement to identify specific records to retrieve. For more information on filtering, see [Filtering in REST](http://developer.avalara.com/avatax/filtering-in-rest/).<br />*Not filterable:* taxCodes
+      # @param top [Integer] If nonzero, return no more than this number of results. Used with `$skip` to provide pagination for large datasets. Unless otherwise specified, the maximum number of records that can be returned from an API call is 1,000 records.
+      # @param skip [Integer] If nonzero, skip this number of results before returning data. Used with `$top` to provide pagination for large datasets.
+      # @param orderBy [String] A comma separated list of sort statements in the format `(fieldname) [ASC|DESC]`, for example `id ASC`.
+      # @return [FetchResult]
+      def list_certificate_product_exemption_categories(options={})        path = "/api/v2/definitions/certificateproductexemptioncategories"
+        get(path, options, AvaTax::VERSION)      end
+
       # Retrieve the full list of Avalara-supported usage of extra parameters for classification of a item.
       #
       # Returns the full list of Avalara-supported usage of extra parameters for item classification.

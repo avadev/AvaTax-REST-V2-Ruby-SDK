@@ -158,8 +158,9 @@ module AvaTax
       # Create VAT Numbers for a company
       #
       # Create one or more VAT number records for a company.
-      # Each record is validated synchronously against the ELR / Directory Search service
-      # (which proxies VIES). The response includes validation results:
+      # Each record is validated synchronously through ELR against the relevant tax authority
+      # (VIES for EU/NI, ABR for Australia, GSTN for India, Israel Tax Authority for Israel).
+      # The response includes validation results:
       # `vatNumberStatus`, `registeredBusinessName`, `businessNameStatus`, `validationDate`,
       # and `validationSource`.
       #
@@ -463,7 +464,8 @@ module AvaTax
       # Retrieve all VAT Numbers associated with this company.
       #
       # A VAT Number represents a customer's VAT identification number that has been validated
-      # against VIES (VAT Information Exchange System).
+      # through ELR against the relevant tax authority (VIES for EU/NI, ABR for Australia,
+      # GSTN for India, Israel Tax Authority for Israel).
       #
       # Search for specific records using the `$filter` parameter. Supported filters include:
       # * `vatNumber` - Filter by VAT number
@@ -471,7 +473,7 @@ module AvaTax
       # * `vatNumberStatus` - Filter by VAT number validation status (0=NotValidated, 1=Valid, 2=Invalid, 3=Error)
       # * `businessNameStatus` - Filter by business name comparison status (0=NotValidated, 1=Valid, 2=Invalid, 3=Error)
       # * `businessName` - Filter by business name
-      # * `validationSource` - Filter by validation source ('VIES' or 'ELR')
+      # * `validationSource` - Filter by validation source ('VIES', 'ABN', 'GSTIN', or 'ITA')
       # * `validationDate` - Filter by last validation timestamp (e.g., `validationDate gt 2026-01-01`)
       # * `createdDate` - Filter by record creation timestamp (e.g., `createdDate ge 2026-01-01`)
       # * `modifiedDate` - Filter by record modification timestamp (e.g., `modifiedDate gt 2026-05-01T00:00:00Z`)
@@ -605,8 +607,8 @@ module AvaTax
       # validation-related fields (`vatNumberStatus`, `registeredBusinessName`,
       # `businessNameStatus`, `validationDate`, `validationSource`) are managed by the
       # system and are refreshed automatically: every successful PUT re-triggers a
-      # synchronous VAT validation against the ELR / Directory Search service (which
-      # proxies VIES). This makes "Fix" flows work as expected — correcting an
+      # synchronous VAT validation through ELR against the relevant tax authority (VIES for EU/NI,
+      # ABR for Australia, GSTN for India, Israel Tax Authority for Israel). This makes "Fix" flows work as expected — correcting an
       # invalid VAT number immediately updates its status.
       #
       # ### Security Policies
@@ -622,8 +624,9 @@ module AvaTax
 
       # Validate a VAT Number without storing it
       #
-      # Performs a synchronous VAT number validation against the ELR / Directory Search service
-      # (which proxies VIES) without persisting any record in the `CustomerVatNumber` table.
+      # Performs a synchronous VAT number validation through ELR against the relevant tax authority
+      # (VIES for EU/NI, ABR for Australia, GSTN for India, Israel Tax Authority for Israel)
+      # without persisting any record in the `CustomerVatNumber` table.
       #
       # This is useful for UI flows that allow the user to "test" a VAT number before
       # deciding whether to add it. The response payload mirrors the shape returned by
