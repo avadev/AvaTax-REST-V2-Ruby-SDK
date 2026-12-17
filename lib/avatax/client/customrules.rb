@@ -51,7 +51,7 @@ module AvaTax
       #  - Each criteria set has `matchTaxId` (unique identifier), `country`, `region`, `jurisdictionTypeId`, `jurisCode`, `taxTypeCode`, `taxSubType`, and `rateTypeCode`.
       # - Tax subtypes and rate types may be wildcard (`*` or `ALL`) for most rule types.
       # - Always use full names for `jurisdictionTypeId` (`Country`, `State`, `City`, `County`, `Special`) instead of their abbreviations.
-      #  - A wildcard jurisdiction code (`*` or `ALL`) applies the treatment to all jurisdictions of the given `jurisdictionTypeId`.
+      #  - A wildcard jurisdiction code (`*`) applies the treatment to all jurisdictions of the given `jurisdictionTypeId`.
       # - `TaxRule*` action nodes define how the tax is to be adjusted.
       #  - `TaxRuleProductTaxability`: sets an item's taxability and assigns its rate type, so it requires a specific (non-wildcard) `rateTypeCode`.
       #  - `TaxRuleRateOverride`: overrides Avalara's tax rate.
@@ -88,7 +88,8 @@ module AvaTax
       # Rule nodes are assigned execution steps based on their contents and surrounding nodes. For instance, nodes that follow tax
       # rule actions (`TaxRule*`) or require a calculated field (such as taxable amount) are executed after tax calculation instead
       # of before calculation. Not every node type may execute in every step. Place them accordingly to their `validSteps`.
-      # A rule will be rejected if an ordering cannot be resolved. Rules execute in the following stages:
+      # A rule will be rejected if an ordering cannot be resolved. The `nodes` list returned by `ValidateCustomRule` shows
+      # the steps each node may be scheduled in. Rules execute in the following stages:
       # - `OnRequest`: On the API request values, before document validation.
       # - `AfterAddressValidation`: After addresses have been geo-coded / validated once.
       # - `AfterSourcing`: After jurisdictions and tax types have been evaluated, but before tax calculation.
@@ -407,7 +408,7 @@ module AvaTax
       #  - Each criteria set has `matchTaxId` (unique identifier), `country`, `region`, `jurisdictionTypeId`, `jurisCode`, `taxTypeCode`, `taxSubType`, and `rateTypeCode`.
       # - Tax subtypes and rate types may be wildcard (`*` or `ALL`) for most rule types.
       # - Always use full names for `jurisdictionTypeId` (`Country`, `State`, `City`, `County`, `Special`) instead of their abbreviations.
-      #  - A wildcard jurisdiction code (`*` or `ALL`) applies the treatment to all jurisdictions of the given `jurisdictionTypeId`.
+      #  - A wildcard jurisdiction code (`*`) applies the treatment to all jurisdictions of the given `jurisdictionTypeId`.
       # - `TaxRule*` action nodes define how the tax is to be adjusted.
       #  - `TaxRuleProductTaxability`: sets an item's taxability and assigns its rate type, so it requires a specific (non-wildcard) `rateTypeCode`.
       #  - `TaxRuleRateOverride`: overrides Avalara's tax rate.
@@ -444,7 +445,8 @@ module AvaTax
       # Rule nodes are assigned execution steps based on their contents and surrounding nodes. For instance, nodes that follow tax
       # rule actions (`TaxRule*`) or require a calculated field (such as taxable amount) are executed after tax calculation instead
       # of before calculation. Not every node type may execute in every step. Place them accordingly to their `validSteps`.
-      # A rule will be rejected if an ordering cannot be resolved. Rules execute in the following stages:
+      # A rule will be rejected if an ordering cannot be resolved. The `nodes` list returned by `ValidateCustomRule` shows
+      # the steps each node may be scheduled in. Rules execute in the following stages:
       # - `OnRequest`: On the API request values, before document validation.
       # - `AfterAddressValidation`: After addresses have been geo-coded / validated once.
       # - `AfterSourcing`: After jurisdictions and tax types have been evaluated, but before tax calculation.
@@ -492,6 +494,10 @@ module AvaTax
       #
       # Validation messages may reference a specific node in their `refersTo` field.
       # If this field is empty, the message is rule-wide.
+      #
+      # The `nodes` list describes the scheduling options of each condition and action node, to help choose
+      # a node's `run` policy when the default is not suitable and diagnose scheduling constraints. Refer to
+      # the `CustomRuleValidationNodeModel` for more information.
       # Swagger Name: AvaTaxClient	  
       # @param companyId [Integer] The ID of the company to validate the rule for.
       # @param model [Object] Rule content to be validated.
