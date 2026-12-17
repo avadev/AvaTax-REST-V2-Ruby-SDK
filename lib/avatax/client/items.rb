@@ -92,6 +92,36 @@ module AvaTax
       def batch_delete_item_parameters(companyId, itemId)        path = "/api/v2/companies/#{companyId}/items/#{itemId}/parameters"
         delete(path, {}, AvaTax::VERSION)      end
 
+      # Bulk update items.
+      #
+      # Partially updates up to 1,000 existing items per call. The call is synchronous and supports partial success; each item is processed independently. It never creates items and never renames an item.
+      #
+      # Each item is identified by `itemId` or `itemCode`; one of them is required, and callers may use either. Only these item fields can be updated: `description`, `taxCode` (or `taxCodeId`), `itemType`, `itemGroup`, `category`, `source` and `sourceEntityId`. At least one of them is required per item; an item with identity only (status only) is a failed row (`ValueRequiredError`). Omitted, null or empty fields are left unchanged, so a field cannot be cleared. Any other field in an item object (for example `classifications`, `parameters`, `customParameters`, `properties` or an unknown field) is ignored. Setting `taxCode` also keeps the Avalara-system classification of the item in step, as UpdateItem does. The tax code can be sent as `taxCode` or `taxCodeId`; when both are sent they must name the same tax code, or the item fails (`EntityNotFoundError`).
+      #
+      # Items are looked up within `companyId` only. When both `itemId` and `itemCode` are sent the lookup is by `itemId` and `itemCode` must match the stored code. An item that resolves to the same item as an earlier entry in the request fails.
+      #
+      # Recommendation status is never a body field. It is set only by the `isRecommendationSelected` and `isRecommendationRejected` query parameters, which apply to every item in the call; both true returns 400. Either flag needs a tax code in the item (`taxCode` or `taxCodeId`), as in UpdateItem; a tax code already stored on the item is not enough. Rejected needs the current status to be `RecommendationsAvailable`. A request for the status the item already has is a no-op success, with or without a tax code in the item: no status write and no failed row, and the other fields are still saved.
+      #
+      # A failing item becomes a row in `failed[]`, the rest of the batch proceeds, and the call still returns 200. A failed row carries `itemId` and `itemCode` where known. Items that were updated or had nothing to change are successes and are not listed. Checks per item, in order: (1) `itemId` or `itemCode` present; (2) the item exists; (3) the item is not repeated earlier in the request; (4) at least one field to update besides `itemId` / `itemCode`; (5) field validation (lengths, tax code or tax code ID valid for the company, and the two matching when both are sent); (6) Rejected only: current status is `RecommendationsAvailable`; (7) with a flag set, the item carries `taxCode` or `taxCodeId`.
+      #
+      # If the tax code changes and the status was `RecommendationsAvailable` with no flag set, the status becomes `RecommendationsUnverified`.
+      #
+      # If the call returns 500 or times out, some items may already be saved. It is safe to send the same request again: unchanged values change nothing and a repeated status is a no-op.
+      #
+      # No latency is guaranteed. Processing time grows with the number of items, so set the client timeout to match the batch size, and send smaller batches when in doubt.
+      #
+      # ### Security Policies
+      #
+      # * This API requires one of the following user roles: AccountAdmin, AccountOperator, AvaTaxOnlyAccountAdmin, AvaTaxOnlyCompanyAdmin, BatchServiceAdmin, CompanyAdmin, CSPTester, SSTAdmin, TechnicalSupportAdmin.
+      # Swagger Name: AvaTaxClient	  
+      # @param companyId [Integer] The ID of the company that owns these items.
+      # @param isRecommendationSelected [Boolean] If true, sets the recommendation status to `RecommendationsSelected` on every item. Needs `taxCode` or `taxCodeId` in the item; a tax code already stored on the item is not enough. A no-op for an item already in that status, which needs no tax code in the item. Cannot be combined with `isRecommendationRejected`.
+      # @param isRecommendationRejected [Boolean] If true, sets the recommendation status to `RecommendationsRejected` on every item. Needs `taxCode` or `taxCodeId` in the item and current status `RecommendationsAvailable`; an item already `RecommendationsRejected` is a no-op, which needs no tax code in the item. Cannot be combined with `isRecommendationSelected`.
+      # @param model [Object] The items to update.
+      # @return [Object]
+      def bulk_update_items(companyId, model, options={})        path = "/api/v2/companies/#{companyId}/items"
+        patch(path, model, options, AvaTax::VERSION)      end
+
       # Bulk upload items from a product catalog
       #
       # Create/Update one or more item objects attached to this company.
@@ -118,15 +148,14 @@ module AvaTax
       # @param companyId [Integer] The ID of the company that owns this items.
       # @param x-Avalara-Batch-Id [String] Optional. The `X-Avalara-Batch-Id` header (for example: `batchv2-98421`). Ties chunks of one source file together; consumed by downstream services.
       # @param x-Avalara-Is-Last-Chunk [String] Optional. The `X-Avalara-Is-Last-Chunk` header. Accepts the string values `true` or `false`. Marks the final chunk of a file; consumed by downstream services.
-      # @param x-Avalara-Tax-Mode [String] Optional. The `X-Avalara-Tax-Mode` header (for example: `HIGH`). Governs downstream ICP tax code classification; consumed by downstream services.
+      # @param thinkingMode [String] Controls how thorough the tax code recommendation is. `low` is the fastest. `medium` is slower and more thorough. `high` is the slowest and most thorough. An unrecognized value returns 400 Bad Request. Defaults to `low`. (See ThinkingMode::* for a list of allowable values)
       # @param model [Object] The items you wish to upload.
       # @return [Object]
-      def bulk_upload_items(companyId, model, x_Avalara_Batch_Id="", x_Avalara_Is_Last_Chunk="", x_Avalara_Tax_Mode="")        path = "/api/v2/companies/#{companyId}/items/upload"
+      def bulk_upload_items(companyId, model, options={}, x_Avalara_Batch_Id="", x_Avalara_Is_Last_Chunk="")        path = "/api/v2/companies/#{companyId}/items/upload"
         headers= Hash.new
         headers["x-Avalara-Batch-Id"]=x_Avalara_Batch_Id;
         headers["x-Avalara-Is-Last-Chunk"]=x_Avalara_Is_Last_Chunk;
-        headers["x-Avalara-Tax-Mode"]=x_Avalara_Tax_Mode;
-        post(path, model, {}, AvaTax::VERSION, headers)      end
+        post(path, model, options, AvaTax::VERSION, headers)      end
 
       # Save the HS Duty Detail for an item into the database.
       #
@@ -235,13 +264,11 @@ module AvaTax
       # Swagger Name: AvaTaxClient	  
       # @param companyId [Integer] The ID of the company that owns this item.
       # @param processRecommendationsSynchronously [Boolean] If true then Indix api will be called synchronously to get tax code recommendations.
-      # @param x-Avalara-Tax-Mode [String] Optional. The `X-Avalara-Tax-Mode` header (for example: `HIGH`). Governs downstream ICP tax code classification; consumed by downstream services.
+      # @param thinkingMode [String] Controls how thorough the tax code recommendation is. `low` is the fastest. `medium` is slower and more thorough. `high` is the slowest and most thorough. An unrecognized value returns 400 Bad Request. Defaults to `low`. (See ThinkingMode::* for a list of allowable values)
       # @param model [ItemModel[]] The item you wish to create.
       # @return [ItemModel[]]
-      def create_items(companyId, model, options={}, x_Avalara_Tax_Mode="")        path = "/api/v2/companies/#{companyId}/items"
-        headers= Hash.new
-        headers["x-Avalara-Tax-Mode"]=x_Avalara_Tax_Mode;
-        post(path, model, options, AvaTax::VERSION, headers)      end
+      def create_items(companyId, model, options={})        path = "/api/v2/companies/#{companyId}/items"
+        post(path, model, options, AvaTax::VERSION)      end
 
       # Create tags for a item
       #
@@ -266,9 +293,6 @@ module AvaTax
       # The batch is processed asynchronously; check its status with the GetBatchTaxCodeRecommendations endpoint.
       # Recommendations (and data quality) are returned from that endpoint, not from this response.
       #
-      # The `thinkingMode` query parameter applies to the whole batch and is fixed at batch-creation time.
-      # A batch created with `thinkingMode=high` can contain only one item.
-      #
       # The `X-Avalara-Client` header is required for this API; a missing header returns 400 Bad Request.
       #
       # The maximum number of items that can be created in a single call is 2,000 (This limit is subject to change).
@@ -280,11 +304,10 @@ module AvaTax
       # * This API requires one of the following user roles: AccountAdmin, AccountOperator, AccountUser, AvaTaxOnlyAccountAdmin, AvaTaxOnlyAccountUser, AvaTaxOnlyCompanyAdmin, AvaTaxOnlyCompanyUser, BatchServiceAdmin, CompanyAdmin, CompanyUser, CSPAdmin, CSPTester, ReturnsOnlyAccountAdmin, ReturnsOnlyAccountUser, ReturnsOnlyCompanyAdmin, ReturnsOnlyCompanyUser, SiteAdmin, SSTAdmin, SystemAdmin, TechnicalSupportAdmin, TechnicalSupportUser.
       # Swagger Name: AvaTaxClient	  
       # @param companyId [Integer] The ID of the company to get tax code recommendations for.
-      # @param thinkingMode [String] Controls how thorough the tax code recommendation is. `low` is the fastest. `medium` is slower and more thorough. `high` is the slowest and most thorough, can take up to 36 seconds, and accepts only one item per request (more than one returns 400 Bad Request). An unrecognized value returns 400 Bad Request.
       # @param model [ItemTaxcodeRecommendationBatchesInputModel[]] Array of items to process (maximum 2,000).
       # @return [TaxcodeBatchOutputModel[]]
-      def create_taxcode_batch(companyId, model, options={})        path = "/api/v2/companies/#{companyId}/taxcode-recommendations/batches"
-        post(path, model, options, AvaTax::VERSION)      end
+      def create_taxcode_batch(companyId, model)        path = "/api/v2/companies/#{companyId}/taxcode-recommendations/batches"
+        post(path, model, {}, AvaTax::VERSION)      end
 
       # Create a new tax code classification request
       #
@@ -769,18 +792,15 @@ module AvaTax
       #
       # The maximum number of items that can be processed in a single call is 50 (This limit is subject to change).
       #
-      # The recommendation depth is controlled by the `thinkingMode` query parameter. Response time grows with the mode and the number of items; a request that does not complete in time returns 504 Gateway Timeout. The timeout is 20 seconds, or 36 seconds for callers that identify themselves as AVATAXUI. If a request with several items times out, retry with fewer items. If a request with `thinkingMode=high` times out, it is already limited to one item, so use CreateTaxcodeBatch instead. Data quality (`dqLabel` / `dqIssues`) is returned for any mode whenever downstream services report it for the item.
-      #
       # ### Security Policies
       #
       # * This API requires one of the following user roles: AccountAdmin, AccountOperator, AccountUser, AvaTaxOnlyAccountAdmin, AvaTaxOnlyAccountUser, AvaTaxOnlyCompanyAdmin, AvaTaxOnlyCompanyUser, BatchServiceAdmin, CompanyAdmin, CompanyUser, CSPAdmin, CSPTester, ReturnsOnlyAccountAdmin, ReturnsOnlyAccountUser, ReturnsOnlyCompanyAdmin, ReturnsOnlyCompanyUser, SiteAdmin, SSTAdmin, SystemAdmin, TechnicalSupportAdmin, TechnicalSupportUser.
       # Swagger Name: AvaTaxClient	  
       # @param companyId [Integer] The ID of the company to get tax code recommendations for.
-      # @param thinkingMode [String] Controls how thorough the tax code recommendation is. `low` is the fastest. `medium` is slower and more thorough. `high` is the slowest and most thorough, can take up to 36 seconds, and accepts only one item per request (more than one returns 400 Bad Request). An unrecognized value returns 400 Bad Request.
       # @param model [ItemTaxcodeRecommendationBatchesInputModel[]] Array of items for which to get tax code recommendations (maximum 50).
       # @return [ItemTaxcodeRecommendationBatchesOutputModel[]]
-      def get_sync_tax_code_recommendations(companyId, model, options={})        path = "/api/v2/companies/#{companyId}/$taxcode-recommendations"
-        post(path, model, options, AvaTax::VERSION)      end
+      def get_sync_tax_code_recommendations(companyId, model)        path = "/api/v2/companies/#{companyId}/$taxcode-recommendations"
+        post(path, model, {}, AvaTax::VERSION)      end
 
       # Create an HS code classification request.
       #

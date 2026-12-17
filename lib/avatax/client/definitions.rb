@@ -202,6 +202,11 @@ module AvaTax
       # List all ISO 3166 countries
       #
       # Returns a list of ISO 3166 country codes based on the scope filter.
+      # Each country includes its current ISO 4217 reporting currency code when an active
+      # reporting-currency mapping exists. The currency does not require `$include` and
+      # may be omitted when no mapping exists. Use `$include=exchangeRateProvider` to
+      # include its assigned system-default exchange rate provider and frequency.
+      #
       # This API is intended to be useful when presenting a dropdown box in your website to allow customers to select a country for
       # a shipping address.
       #
@@ -209,11 +214,12 @@ module AvaTax
       # - Custom: Return only countries for which there is a TaxTypeMapping with IsCustomContent = true (requires subscription)
       # - All (default): Return all ISO 3166 countries
       # Swagger Name: AvaTaxClient	  
-      # @param filter [String] A filter statement to identify specific records to retrieve. For more information on filtering, see [Filtering in REST](http://developer.avalara.com/avatax/filtering-in-rest/).<br />*Not filterable:* alpha3Code, isEuropeanUnion, localizedNames, addressesRequireRegion
+      # @param filter [String] A filter statement to identify specific records to retrieve. For more information on filtering, see [Filtering in REST](http://developer.avalara.com/avatax/filtering-in-rest/).<br />*Not filterable:* alpha3Code, currencyCode, exchangeRateProvider, isEuropeanUnion, localizedNames, addressesRequireRegion
       # @param top [Integer] If nonzero, return no more than this number of results. Used with `$skip` to provide pagination for large datasets. Unless otherwise specified, the maximum number of records that can be returned from an API call is 1,000 records.
       # @param skip [Integer] If nonzero, skip this number of results before returning data. Used with `$top` to provide pagination for large datasets.
       # @param orderBy [String] A comma separated list of sort statements in the format `(fieldname) [ASC|DESC]`, for example `id ASC`.
       # @param scope [String] Optional query parameter to filter by Custom or All countries (default: All) (See ContentScope::* for a list of allowable values)
+      # @param include [String] Use `exchangeRateProvider` to include the assigned system-default provider and frequency.
       # @return [FetchResult]
       def list_countries(options={})        path = "/api/v2/definitions/countries"
         get(path, options, AvaTax::VERSION)      end
@@ -891,17 +897,6 @@ module AvaTax
       # @param include [String] A comma separated list of additional data to retrieve, for example "jurisdictionDetail"  (case-insensitive). When present, the response includes jurisdictionTypeId, jurisdictionCode,  jurisdictionName, unitOfBasis and taxSubTypeId for each result. These fields are not available to $filter/$orderBy.
       # @return [FetchResult]
       def list_parameters_usage(options={})        path = "/api/v2/definitions/parametersusage"
-        get(path, options, AvaTax::VERSION)      end
-
-      # Retrieve the full list of Avalara-supported permissions
-      #
-      # Returns the full list of Avalara-supported permission types.
-      # This API is intended to be useful to identify the capabilities of a particular user logon.
-      # Swagger Name: AvaTaxClient	  
-      # @param top [Integer] If nonzero, return no more than this number of results. Used with `$skip` to provide pagination for large datasets. Unless otherwise specified, the maximum number of records that can be returned from an API call is 1,000 records.
-      # @param skip [Integer] If nonzero, skip this number of results before returning data. Used with `$top` to provide pagination for large datasets.
-      # @return [FetchResult]
-      def list_permissions(options={})        path = "/api/v2/definitions/permissions"
         get(path, options, AvaTax::VERSION)      end
 
       # Retrieve the full list of Avalara-supported postal codes.

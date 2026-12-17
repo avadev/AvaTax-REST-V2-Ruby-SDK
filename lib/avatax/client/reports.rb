@@ -75,6 +75,7 @@ module AvaTax
       # The following `reportType` values are supported:
       # * `audit` - Exports audit records for configuration changes. Requires `reportSubType` to specify the table name.
       # * `audittransactionlogs` - Exports transaction audit logs.
+      # * `auditbatchtransactionlogs` - Exports batch creation audit logs, including the user who created each batch.
       #
       # When `reportType` is `audit`, the `reportSubType` field supports the following valid table names:
       # `NEXUS`, `USER`, `COMPANY`, `ACCOUNT`, `COMPANYLOCATION`, `ACCOUNTSETTING`, `COMPANYLOCATIONSETTING`,
